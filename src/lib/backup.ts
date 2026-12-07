@@ -80,6 +80,7 @@ function copySession(session: Session): Session {
     date: session.date,
     createdAt: session.createdAt,
     items: session.items.map(copyItem),
+    ...(session.accessKey ? { accessKey: session.accessKey } : {}),
   }
 }
 
@@ -121,14 +122,22 @@ function parseSessions(value: unknown): Session[] | null {
 
 function parseSession(value: unknown): Session | null {
   if (!isRecord(value)) return null
-  const { id, supermarket, date, createdAt, items } = value
+  const { id, supermarket, date, createdAt, items, accessKey } = value
   if (typeof id !== 'string' || id.length === 0) return null
   if (typeof supermarket !== 'string' || supermarket.trim().length === 0) return null
   if (typeof date !== 'string' || !isISODate(date)) return null
   if (typeof createdAt !== 'number' || !Number.isFinite(createdAt)) return null
+  if (accessKey !== undefined && (typeof accessKey !== 'string' || !/^52\d{42}$/.test(accessKey))) return null
   const parsedItems = parseItems(items)
   if (!parsedItems) return null
-  return { id, supermarket, date, createdAt, items: parsedItems }
+  return {
+    id,
+    supermarket,
+    date,
+    createdAt,
+    items: parsedItems,
+    ...(typeof accessKey === 'string' ? { accessKey } : {}),
+  }
 }
 
 function isISODate(value: string): boolean {

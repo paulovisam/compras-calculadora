@@ -7,8 +7,9 @@ import { ConfirmDialog } from '../components/ConfirmDialog'
 import { EditItemDialog } from '../components/EditItemDialog'
 import { emptyDraft, ItemFields, validateDraft, type ItemDraft, type ItemErrors } from '../components/ItemFields'
 import { ItemList } from '../components/ItemList'
+import { ImportReceiptDialog } from '../components/ImportReceiptDialog'
 import { SaveSessionDialog } from '../components/SaveSessionDialog'
-import { CartIcon, PlusIcon, SaveIcon } from '../components/icons'
+import { CartIcon, PlusIcon, QrCodeIcon, SaveIcon } from '../components/icons'
 import { Button, EmptyState } from '../components/ui'
 
 export default function Current({ onSaved }: { onSaved: () => void }) {
@@ -23,6 +24,7 @@ export default function Current({ onSaved }: { onSaved: () => void }) {
   const [errors, setErrors] = useState<ItemErrors>({})
   const [editing, setEditing] = useState<Item | null>(null)
   const [saveOpen, setSaveOpen] = useState(false)
+  const [receiptOpen, setReceiptOpen] = useState(false)
   const [clearOpen, setClearOpen] = useState(false)
   const [flash, setFlash] = useState<string | null>(null)
   const nameRef = useRef<HTMLInputElement>(null)
@@ -121,6 +123,10 @@ export default function Current({ onSaved }: { onSaved: () => void }) {
         )}
       </AnimatePresence>
 
+      <Button variant="secondary" className="w-full" onClick={() => setReceiptOpen(true)}>
+        <QrCodeIcon /> Escanear nota fiscal
+      </Button>
+
       <section aria-labelledby="list-title" className="rounded-2xl border border-slate-200 bg-white px-3 py-2 shadow-sm">
         <h2 id="list-title" className="sr-only">
           Produtos adicionados
@@ -148,6 +154,11 @@ export default function Current({ onSaved }: { onSaved: () => void }) {
       <EditItemDialog
         target={editing ? { ref: null, item: editing } : null}
         onClose={() => setEditing(null)}
+      />
+      <ImportReceiptDialog
+        open={receiptOpen}
+        onClose={() => setReceiptOpen(false)}
+        onSaved={onSaved}
       />
       <SaveSessionDialog
         open={saveOpen}

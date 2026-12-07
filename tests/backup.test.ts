@@ -120,6 +120,12 @@ test('parseBackup rejeita arquivo inválido, outra versão ou incompleto', () =>
       version: 1,
       exportedAt: 'x',
       current: [],
+      sessions: [{ id: 's', supermarket: 'M', date: '2026-11-20', items: [], createdAt: 1, accessKey: '123' }],
+    }),
+    JSON.stringify({
+      version: 1,
+      exportedAt: 'x',
+      current: [],
       sessions: [{ id: 's', supermarket: '  ', date: '2026-11-20', items: [], createdAt: 1 }],
     }),
     JSON.stringify({
@@ -156,6 +162,17 @@ test('parseBackup rejeita arquivo inválido, outra versão ou incompleto', () =>
     if (result.ok) continue
     assert.equal(result.error, BACKUP_INVALID_MESSAGE)
   }
+})
+
+test('parseBackup conserva a chave da nota e aceita compra antiga sem ela', () => {
+  const withKey = { ...session, id: 's2', accessKey: `52${'1'.repeat(42)}` }
+  const raw = serializeBackup([], [session, withKey], '2026-11-20T12:00:00.000Z')
+  const result = parseBackup(raw)
+  assert.equal(result.ok, true)
+  if (!result.ok) return
+  assert.equal(result.backup.sessions[0].accessKey, undefined)
+  assert.equal(result.backup.sessions[1].accessKey, withKey.accessKey)
+  assert.equal(result.backup.version, 1)
 })
 
 test('parseBackup ignora campos desconhecidos e não traz o tutorial', () => {

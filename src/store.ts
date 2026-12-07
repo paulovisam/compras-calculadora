@@ -18,8 +18,17 @@ export interface Session {
   supermarket: string
   /** YYYY-MM-DD */
   date: string
+  /** Chave de 44 dígitos da NFC-e, quando a compra veio de uma nota. */
+  accessKey?: string
   items: Item[]
   createdAt: number
+}
+
+export interface ReceiptImport {
+  supermarket: string
+  date: string
+  accessKey: string
+  items: ItemInput[]
 }
 
 export type ItemInput = Omit<Item, 'id'>
@@ -36,6 +45,7 @@ interface State {
   removeItem: (ref: SessionRef, id: string) => void
   clearCurrent: () => void
   saveSession: (supermarket: string, date: string) => void
+  importReceipt: (input: ReceiptImport) => 'saved' | 'duplicate'
   updateSession: (id: string, patch: Partial<Pick<Session, 'supermarket' | 'date'>>) => void
   deleteSession: (id: string) => void
   replaceBackup: (backup: Pick<BackupFile, 'current' | 'sessions'>) => void
@@ -54,7 +64,7 @@ function mapItems(state: State, ref: SessionRef, fn: (items: Item[]) => Item[]):
 
 export const useStore = create<State>()(
   persist(
-    (set) => ({
+    (set, get) => ({
       current: [],
       sessions: [],
       onboarded: false,
@@ -85,6 +95,30 @@ export const useStore = create<State>()(
           current: [],
         }))
         track('session_saved')
+      },
+
+      importReceipt: (input) => {
+        if (get().sessions.some((session) => session.accessKey === input.accessKey)) return 'duplicate'
+        const id = uid()
+        set((s) => {
+          if (s.sessions.some((session) => session.accessKey === input.accessKey)) return s
+          return {
+            sessions: [
+              {
+                id,
+                supermarket: input.supermarket.trim(),
+                date: input.date,
+                accessKey: input.accessKey,
+                items: input.items.map((item) => ({ ...item, id: uid() })),
+                createdAt: Date.now(),
+              },
+              ...s.sessions,
+            ],
+          }
+        })
+        if (!get().sessions.some((session) => session.id === id)) return 'duplicate'
+        track('session_saved')
+        return 'saved'
       },
 
       updateSession: (id, patch) =>
