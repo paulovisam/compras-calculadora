@@ -25,6 +25,87 @@ export function focusModesToApply(supported: readonly string[] | undefined): Foc
   return steps
 }
 
+interface ZoomRange {
+  min: number
+  max: number
+  step?: number
+}
+
+interface CameraOption {
+  deviceId: string
+  label: string
+}
+
+const ULTRAWIDE = /ultra|wide\s*angle|wideangle/i
+const TELEPHOTO = /tele/i
+const REAR = /back|rear|environment|traseir/i
+
+/** Zoom da lente principal quando o intervalo começa na ultrawide. */
+export function mainLensZoom(zoom: ZoomRange | undefined): number | null {
+  if (!zoom || zoom.min <= 0 || zoom.min >= 1 || zoom.max < 1) return null
+  const step = zoom.step && zoom.step > 0 ? zoom.step : 0.01
+  const ticks = Math.ceil((1 - zoom.min) / step - 1e-9)
+  const value = Math.round((zoom.min + ticks * step) * 1000) / 1000
+  if (value < 1 || value > zoom.max + 1e-6) return null
+  return value
+}
+
+export function mainRearDeviceId(cameras: CameraOption[], activeId: string | undefined): string | null {
+  const active = cameras.find((camera) => camera.deviceId === activeId)
+  if (!active || !ULTRAWIDE.test(active.label)) return null
+  const main = cameras.find(
+    (camera) => camera.deviceId !== activeId && REAR.test(camera.label) && !ULTRAWIDE.test(camera.label) && !TELEPHOTO.test(camera.label),
+  )
+  return main?.deviceId ?? null
+}
+
+export async function useMainLens(track: MediaStreamTrack): Promise<boolean> {
+  let zoom: ZoomRange | undefined
+  try {
+    zoom = (track.getCapabilities() as { zoom?: ZoomRange }).zoom
+  } catch {
+    return false
+  }
+  const value = mainLensZoom(zoom)
+  if (value == null) return false
+  try {
+    await track.applyConstraints({ advanced: [{ zoom: value } as MediaTrackConstraintSet] })
+    return true
+  } catch {
+    return false
+  }
+}
+
+export async function openRearCamera(): Promise<MediaStream> {
+  const devices = navigator.mediaDevices
+  let stream = await devices.getUserMedia({
+    audio: false,
+    video: { facingMode: { ideal: 'environment' } },
+  })
+  let cameras: CameraOption[] = []
+  try {
+    cameras = (await devices.enumerateDevices())
+      .filter((device) => device.kind === 'videoinput')
+      .map((device) => ({ deviceId: device.deviceId, label: device.label }))
+  } catch {
+    cameras = []
+  }
+  const track = stream.getVideoTracks()[0]
+  if (!track || (await useMainLens(track))) return stream
+  const nextId = mainRearDeviceId(cameras, track.getSettings().deviceId)
+  if (!nextId) return stream
+  try {
+    const next = await devices.getUserMedia({ audio: false, video: { deviceId: { exact: nextId } } })
+    stream.getTracks().forEach((item) => item.stop())
+    const nextTrack = next.getVideoTracks()[0]
+    if (nextTrack) await useMainLens(nextTrack)
+    stream = next
+  } catch {
+    // A outra câmera não abriu. A ultrawide continua melhor do que nenhuma.
+  }
+  return stream
+}
+
 export async function enableContinuousFocus(track: MediaStreamTrack): Promise<void> {
   let supported: string[] | undefined
   try {
