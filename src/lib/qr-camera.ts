@@ -15,6 +15,32 @@ interface BarcodeDetectorConstructor {
 
 export type QrReader = (video: HTMLVideoElement) => Promise<string | null>
 
+type FocusMode = 'single-shot' | 'continuous'
+
+export function focusModesToApply(supported: readonly string[] | undefined): FocusMode[] {
+  const modes = supported ?? []
+  const steps: FocusMode[] = []
+  if (modes.includes('single-shot')) steps.push('single-shot')
+  if (modes.includes('continuous')) steps.push('continuous')
+  return steps
+}
+
+export async function enableContinuousFocus(track: MediaStreamTrack): Promise<void> {
+  let supported: string[] | undefined
+  try {
+    supported = (track.getCapabilities() as { focusMode?: string[] }).focusMode
+  } catch {
+    return
+  }
+  for (const focusMode of focusModesToApply(supported)) {
+    try {
+      await track.applyConstraints({ advanced: [{ focusMode } as MediaTrackConstraintSet] })
+    } catch {
+      // O aparelho recusou este modo. O próximo, se existir, ainda pode valer.
+    }
+  }
+}
+
 export function cameraErrorMessage(error: unknown): string {
   const name = errorName(error)
   if (name === 'NotAllowedError' || name === 'PermissionDeniedError') {

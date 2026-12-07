@@ -1,5 +1,5 @@
 import { useEffect, useRef } from 'react'
-import { cameraErrorMessage, createQrReader } from '../lib/qr-camera'
+import { cameraErrorMessage, createQrReader, enableContinuousFocus } from '../lib/qr-camera'
 import { Button } from './ui'
 
 interface Props {
@@ -36,6 +36,8 @@ export function ReceiptCamera({ onCode, onError, onType }: Props) {
           stream.getTracks().forEach((track) => track.stop())
           return
         }
+        const [track] = stream.getVideoTracks()
+        if (track) await enableContinuousFocus(track)
         video.muted = true
         video.srcObject = stream
         await video.play()
